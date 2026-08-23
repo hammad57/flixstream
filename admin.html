@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlixStream - Admin Command Suite</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        netflix: { red: '#E50914', dark: '#09090b', card: '#18181b' }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Firebase SDKs (v10.8.0 Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+</head>
+<body class="bg-zinc-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col md:flex-row">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-zinc-900 border-r border-zinc-800 flex flex-col justify-between p-4 shrink-0">
+        <div>
+            <div class="p-3 border-b border-zinc-800 mb-4">
+                <h1 class="font-bold text-netflix-red text-sm tracking-wider">FLIXSTREAM ADMIN</h1>
+                <p class="text-[10px] text-zinc-400">Control & Subscription Panel</p>
+            </div>
+            <nav class="space-y-1 text-xs font-bold uppercase">
+                <button onclick="switchTab('tab-subs')" id="btn-tab-subs" class="w-full text-left p-3 rounded bg-zinc-800 text-netflix-red">💳 Subscriptions & Trx</button>
+                <button onclick="switchTab('tab-users')" id="btn-tab-users" class="w-full text-left p-3 rounded text-zinc-300 hover:bg-zinc-800">👥 Users Management</button>
+                <button onclick="switchTab('tab-media')" id="btn-tab-media" class="w-full text-left p-3 rounded text-zinc-300 hover:bg-zinc-800">🎬 Media Library</button>
+            </nav>
+        </div>
+        <div class="p-3 bg-zinc-950 rounded border border-zinc-800">
+            <p class="text-[10px] text-zinc-400">Server Status:</p>
+            <p class="text-xs font-mono text-emerald-400">🟢 24/7 Gaming PC Active</p>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-6 overflow-y-auto max-w-7xl mx-auto w-full space-y-6">
+        <header class="border-b border-zinc-800 pb-4 flex justify-between items-center">
+            <h2 id="pageTitle" class="text-xl font-bold text-yellow-400">Subscription Requests & Easypaisa Trx</h2>
+            <span class="text-xs text-zinc-400 font-mono" id="liveClock"></span>
+        </header>
+
+        <!-- TAB 1: SUBSCRIPTION REQUESTS -->
+        <section id="tab-subs" class="tab-content space-y-4">
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl overflow-x-auto shadow">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-zinc-950 text-zinc-400 uppercase text-[10px] border-b border-zinc-800">
+                        <tr>
+                            <th class="p-3">Date</th>
+                            <th class="p-3">User UID</th>
+                            <th class="p-3">Plan Duration</th>
+                            <th class="p-3">Easypaisa Trx ID</th>
+                            <th class="p-3">Status</th>
+                            <th class="p-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="subsTableBody" class="divide-y divide-zinc-800 font-mono">
+                        <tr><td colspan="6" class="p-4 text-center text-zinc-500 italic">Loading requests...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 2: USERS MANAGEMENT -->
+        <section id="tab-users" class="tab-content hidden space-y-4">
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl overflow-x-auto shadow">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-zinc-950 text-zinc-400 uppercase text-[10px] border-b border-zinc-800">
+                        <tr>
+                            <th class="p-3">Email</th>
+                            <th class="p-3">Subscription Status</th>
+                            <th class="p-3">Expiry Date</th>
+                            <th class="p-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody" class="divide-y divide-zinc-800 font-mono">
+                        <tr><td colspan="4" class="p-4 text-center text-zinc-500 italic">Loading users...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 3: MEDIA LIBRARY MANAGEMENT -->
+        <section id="tab-media" class="tab-content hidden space-y-6">
+            <div class="bg-zinc-900 border border-zinc-800 p-5 rounded-xl shadow max-w-xl">
+                <h3 class="font-bold text-yellow-400 text-sm mb-4 border-b border-zinc-800 pb-2">Add New Movie, Music or Video</h3>
+                <form id="mediaForm" class="space-y-3 text-xs">
+                    <div>
+                        <label class="block text-zinc-400 mb-1">Title</label>
+                        <input type="text" id="mediaTitle" required placeholder="e.g. Action Movie 2026" class="w-full bg-zinc-950 border border-zinc-700 rounded p-2.5 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-zinc-400 mb-1">Category</label>
+                        <select id="mediaCategory" class="w-full bg-zinc-950 border border-zinc-700 rounded p-2.5 text-white">
+                            <option value="Movies">Movies</option>
+                            <option value="Music">Music</option>
+                            <option value="Videos">Videos</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-zinc-400 mb-1">Media URL (Local Server / Stream URL / Direct Link)</label>
+                        <input type="text" id="mediaUrl" required placeholder="http://192.168.1.50:8080/movies/video.mp4" class="w-full bg-zinc-950 border border-zinc-700 rounded p-2.5 text-white font-mono">
+                    </div>
+                    <button type="submit" class="w-full bg-netflix-red hover:bg-red-700 text-white font-bold py-2.5 rounded uppercase tracking-wider">Add to Server Library</button>
+                </form>
+            </div>
+
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl overflow-x-auto shadow">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-zinc-950 text-zinc-400 uppercase text-[10px] border-b border-zinc-800">
+                        <tr>
+                            <th class="p-3">Title</th>
+                            <th class="p-3">Category</th>
+                            <th class="p-3">Stream URL</th>
+                            <th class="p-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mediaTableBody" class="divide-y divide-zinc-800 font-mono">
+                        <tr><td colspan="4" class="p-4 text-center text-zinc-500 italic">No media files.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- SCRIPT LOGIC -->
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCbJantLTt7-Ifp6fTaf8vHBu-8rLVrlLQ",
+            authDomain: "own-live-steam-web-default.firebaseapp.com",
+            databaseURL: "https://own-live-steam-web-default-rtdb.firebaseio.com/",
+            projectId: "own-live-steam-web-default",
+            storageBucket: "own-live-steam-web-default.appspot.com",
+            messagingSenderId: "xxxxxxxxxxx",
+            appId: "xxxxxxxxxxx"
+        };
+
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        setInterval(() => {
+            document.getElementById('liveClock').innerText = new Date().toLocaleString();
+        }, 1000);
+
+        window.onload = function() {
+            fetchSubsRequests();
+            fetchUsers();
+            fetchMedia();
+        };
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('aside nav button').forEach(btn => btn.classList.remove('bg-zinc-800', 'text-netflix-red'));
+            document.getElementById(tabId).classList.remove('hidden');
+            document.getElementById('btn-' + tabId).classList.add('bg-zinc-800', 'text-netflix-red');
+            
+            const titles = {
+                'tab-subs': 'Subscription Requests & Easypaisa Trx',
+                'tab-users': 'User Accounts Management',
+                'tab-media': 'Media Library Management'
+            };
+            document.getElementById('pageTitle').innerText = titles[tabId];
+        }
+
+        // 1. Subscription Requests
+        function fetchSubsRequests() {
+            db.ref('subscription_requests').on('value', snap => {
+                const tbody = document.getElementById('subsTableBody');
+                tbody.innerHTML = '';
+                let count = 0;
+
+                snap.forEach(child => {
+                    count++;
+                    let key = child.key;
+                    let r = child.val();
+                    let isPending = r.status === 'pending';
+
+                    let tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="p-3 text-zinc-400">${r.timestamp ? new Date(r.timestamp).toLocaleString() : 'N/A'}</td>
+                        <td class="p-3 font-mono">${r.uid}</td>
+                        <td class="p-3 text-yellow-400 font-bold">${r.months} Months</td>
+                        <td class="p-3 text-cyan-400 font-bold">${r.transactionId}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase ${r.status === 'approved' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'}">
+                                ${r.status}
+                            </span>
+                        </td>
+                        <td class="p-3 text-right">
+                            ${isPending ? `<button onclick="approveSubscription('${key}', '${r.uid}', ${r.months})" class="bg-emerald-900/50 hover:bg-emerald-800 text-emerald-300 px-3 py-1 rounded font-bold uppercase text-[10px] border border-emerald-700">Approve</button>` : '<span class="text-zinc-600">Approved</span>'}
+                        </td>
+                    `;
+                    tbody.prepend(tr);
+                });
+
+                if (count === 0) tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-zinc-500 italic">No subscription requests.</td></tr>';
+            });
+        }
+
+        function approveSubscription(reqId, uid, months) {
+            if (confirm(`Approve subscription for ${months} months?`)) {
+                const durationMs = months * 30 * 24 * 60 * 60 * 1000;
+                db.ref('users/' + uid).once('value').then(snap => {
+                    let user = snap.val() || {};
+                    let currentExpiry = (user.expiryDate && user.expiryDate > Date.now()) ? user.expiryDate : Date.now();
+                    let newExpiry = currentExpiry + durationMs;
+
+                    return db.ref('users/' + uid).update({
+                        subscriptionActive: true,
+                        expiryDate: newExpiry,
+                        status: 'active'
+                    });
+                }).then(() => {
+                    return db.ref('subscription_requests/' + reqId).update({ status: 'approved' });
+                }).then(() => {
+                    alert("Subscription approved successfully! User account is now active.");
+                });
+            }
+        }
+
+        // 2. Users Management
+        function fetchUsers() {
+            db.ref('users').on('value', snap => {
+                const tbody = document.getElementById('usersTableBody');
+                tbody.innerHTML = '';
+                let count = 0;
+
+                snap.forEach(child => {
+                    count++;
+                    let u = child.val();
+                    let uid = child.key;
+                    let isActive = u.subscriptionActive && u.expiryDate > Date.now();
+
+                    let tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="p-3 font-bold text-white">${u.email}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase ${isActive ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-red-950 text-red-400 border border-red-800'}">
+                                ${isActive ? 'Active' : 'Expired / Inactive'}
+                            </span>
+                        </td>
+                        <td class="p-3 text-zinc-400">${u.expiryDate ? new Date(u.expiryDate).toLocaleString() : 'N/A'}</td>
+                        <td class="p-3 text-right">
+                            <button onclick="extendUser('${uid}', 1)" class="bg-blue-900/50 hover:bg-blue-800 text-blue-300 px-2 py-1 rounded text-[10px] font-bold uppercase border border-blue-700">+1 Month</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                if (count === 0) tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-zinc-500 italic">No registered users.</td></tr>';
+            });
+        }
+
+        function extendUser(uid, months) {
+            const durationMs = months * 30 * 24 * 60 * 60 * 1000;
+            db.ref('users/' + uid).once('value').then(snap => {
+                let user = snap.val() || {};
+                let currentExpiry = (user.expiryDate && user.expiryDate > Date.now()) ? user.expiryDate : Date.now();
+                db.ref('users/' + uid).update({
+                    subscriptionActive: true,
+                    expiryDate: currentExpiry + durationMs,
+                    status: 'active'
+                });
+                alert("User extended by 1 month!");
+            });
+        }
+
+        // 3. Media Management
+        document.getElementById('mediaForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = document.getElementById('mediaTitle').value;
+            const category = document.getElementById('mediaCategory').value;
+            const url = document.getElementById('mediaUrl').value;
+
+            db.ref('media_library').push({
+                title, category, url, timestamp: firebase.database.ServerValue.TIMESTAMP
+            }).then(() => {
+                alert("Media added successfully!");
+                document.getElementById('mediaForm').reset();
+            });
+        });
+
+        function fetchMedia() {
+            db.ref('media_library').on('value', snap => {
+                const tbody = document.getElementById('mediaTableBody');
+                tbody.innerHTML = '';
+                let count = 0;
+
+                snap.forEach(child => {
+                    count++;
+                    let key = child.key;
+                    let m = child.val();
+
+                    let tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="p-3 font-bold text-white">${m.title}</td>
+                        <td class="p-3 text-yellow-400">${m.category}</td>
+                        <td class="p-3 text-cyan-400 truncate max-w-[200px]">${m.url}</td>
+                        <td class="p-3 text-right">
+                            <button onclick="deleteMedia('${key}')" class="bg-red-900/50 hover:bg-red-800 text-red-300 px-2 py-1 rounded text-[10px] font-bold uppercase border border-red-700">Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                if (count === 0) tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-zinc-500 italic">No media files in library.</td></tr>';
+            });
+        }
+
+    </script>
+</body>
+</html>
